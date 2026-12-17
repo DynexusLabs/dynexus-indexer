@@ -185,6 +185,15 @@ pub struct BribeAdded {
     pub amount: Num,
 }
 
+/// Admin recovery of bribes nobody could claim (emitted by `bribe::recover_unclaimable`).
+#[derive(Debug, Deserialize, PartialEq)]
+pub struct BribeRecovered {
+    pub pool: Addr,
+    pub epoch: Num,
+    pub token: Addr,
+    pub amount: Num,
+}
+
 /// A decoded DYNEXUS event. Events without a typed table (faucet claims, reward and
 /// bribe claims, emission schedule, minter changes) are kept only in `dynexus_events`.
 #[derive(Debug, PartialEq)]
@@ -206,6 +215,7 @@ pub enum DynexusEvent {
     Unstaked(StakeChanged),
     RewardNotified(RewardNotified),
     BribeAdded(BribeAdded),
+    BribeRecovered(BribeRecovered),
     Other,
 }
 
@@ -241,6 +251,7 @@ pub fn decode(module: &str, name: &str, data: &serde_json::Value) -> serde_json:
         ("gauge", "Unstaked") => E::Unstaked(serde_json::from_value(d())?),
         ("gauge", "RewardNotified") => E::RewardNotified(serde_json::from_value(d())?),
         ("bribe", "BribeAdded") => E::BribeAdded(serde_json::from_value(d())?),
+        ("bribe", "BribeRecovered") => E::BribeRecovered(serde_json::from_value(d())?),
         _ => E::Other,
     })
 }
@@ -289,6 +300,20 @@ mod tests {
         assert!(match_type(short, &addrs()).is_some());
         assert_eq!(match_type(&format!("{ADDR}::dex::Foo<u8>"), &addrs()), None);
         assert_eq!(match_type("garbage", &addrs()), None);
+    }
+
+    #[test]
+    fn decodes_bribe_recovered() {
+        let data = json!({
+            "pool": "0xabc", "epoch": "12", "token": "0xdef", "amount": "500", "to": "0x1"
+        });
+        match decode("bribe", "BribeRecovered", &data).unwrap() {
+            DynexusEvent::BribeRecovered(e) => {
+                assert_eq!(e.epoch.0.to_string(), "12");
+                assert_eq!(e.amount.0.to_string(), "500");
+            }
+            other => panic!("unexpected event {other:?}"),
+        }
     }
 
     #[test]

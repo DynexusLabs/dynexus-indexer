@@ -344,6 +344,18 @@ async fn apply(conn: &mut Conn, row: &EventRow) -> QueryResult<()> {
                 .execute(conn)
                 .await?;
         }
+        E::BribeRecovered(e) => {
+            // The recovered amount left the vault, so it is no longer available to voters.
+            diesel::update(
+                bribes::table
+                    .filter(bribes::pool.eq(&e.pool.0))
+                    .filter(bribes::epoch.eq(int(&e.epoch)?))
+                    .filter(bribes::token.eq(&e.token.0)),
+            )
+            .set(bribes::amount.eq(bribes::amount - dec(&e.amount)?))
+            .execute(conn)
+            .await?;
+        }
         E::Other => {}
     }
     Ok(())
