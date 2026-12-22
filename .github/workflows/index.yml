@@ -1,15 +1,16 @@
 name: Index
 
 # Near-live indexing without a server. The Transaction Stream walks every version, so the
-# cost of a run is dominated by how far behind the checkpoint is (~13k versions/s). Running
-# every 5 minutes keeps the gap to a few minutes, so each run catches up in seconds and the
-# API is never more than ~10 minutes behind the chain head (GitHub may delay cron runs).
+# cost of a run is dominated by how far behind the checkpoint is (~13k versions/s).
+# Cadence is set by the Neon free plan (100 compute-hours/month): Neon only suspends after
+# 5 idle minutes, so a 5-minute cron kept compute awake 24/7 and blew the quota. Every
+# 30 minutes keeps compute awake ~25% of the time. Data is up to ~30 minutes behind head.
 # Needs a PUBLIC repo: ~860 runner-minutes/day is far above the private-repo free quota.
 # Manual run with a large `minutes` (up to 340) clears a backlog in one go.
 # Safe to cut off mid-batch: each batch commits in one transaction and replays are no-ops.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       minutes:
